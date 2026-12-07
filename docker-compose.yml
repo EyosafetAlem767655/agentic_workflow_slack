@@ -1,0 +1,24 @@
+services:
+  pipeline:
+    build: .
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
+  # Optional: use Postgres instead of SQLite.
+  # Set DATABASE_URL=postgresql+psycopg://pipeline:pipeline@db:5432/pipeline in .env
+  # and start with: docker compose --profile postgres up -d
+  db:
+    image: postgres:16-alpine
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_USER: pipeline
+      POSTGRES_PASSWORD: pipeline
+      POSTGRES_DB: pipeline
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  pgdata:
