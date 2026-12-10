@@ -27,10 +27,36 @@ Reddit ─► Ingestion ─► Selection(Gemini) ─► Script(Claude) ─► Di
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt          # needs ffmpeg on PATH
 python -m app run-once --dry-run             # offline stubs -> data/output/run_00001/video.mp4
-pytest -q                                    # 17 tests, includes a real render + ffmpeg mux
+pytest -q                                    # 19 tests, includes a real render + ffmpeg mux
 ```
 
 The dry run uses deterministic stand-ins for Claude, Gemini and TTS (TTS is replaced by a tone sized to the word count), along with bundled fixture stories. It runs the real renderer and FFmpeg, and it writes the Slack message it would post to `video.slack.json`.
+
+## Web console
+
+A landing page and an operator console are served by the same Python app. They're plain HTML, CSS and JS, so there's no npm and no build step.
+
+```bash
+python -m app web                            # http://localhost:8080  (dry run if API keys are missing)
+python scripts/seed_demo.py                  # optional: 6 demo runs with simulated reviewer feedback
+docker compose up -d web                     # same thing in Docker, on port 8080
+```
+
+* **Landing** (`/`): what the system does, real rendered frames, the scene format, and the feedback loop.
+* **Overview** (`/console`): videos made, ratings, approval rate, rating by prompt version, time per step, and a **Run pipeline** button with live progress.
+* **Run sheet**: the video, production timeline, QA results, prompt versions, a storyboard, and a form to rate and critique the run. Ratings entered here go through the same path as ratings from Slack.
+* **Learning**: each agent's distilled rules, the exact memory block it receives (with the 2,400-character cap), and the learned story-selection weights.
+* **Story queue**: ingested stories with their signals and scores.
+
+The JSON API is documented at `/api/docs`.
+
+| | |
+|---|---|
+| ![Landing](docs/screenshots/01-landing-hero.png) | ![Overview](docs/screenshots/03-console-overview.png) |
+| ![Run sheet](docs/screenshots/04-console-run-detail.png) | ![Learning](docs/screenshots/06-console-learning.png) |
+| ![Live run](docs/screenshots/11-console-live-run.png) | ![Story queue](docs/screenshots/08-console-stories.png) |
+
+The screenshots come from a dry-run demo instance. Model calls are stubbed and reviewer feedback is simulated, but the frames, videos and timings are real renders.
 
 ## Production
 
@@ -45,6 +71,7 @@ docker compose up -d --build
 |---|---|
 | `python -m app run-once [--dry-run] [--story-id N]` | Run the full pipeline once |
 | `python -m app serve` | Start the Slack bot and the scheduler |
+| `python -m app web [--port 8080]` | Start the landing page and console |
 | `python -m app ingest` | Fetch and store new stories only |
 | `python -m app distill` | Turn pending critiques into lessons now |
 | `python -m app lessons` | Show each agent's current memory block and the selection weights |

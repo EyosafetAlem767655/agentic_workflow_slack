@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slate console</title>
+<link rel="stylesheet" href="/static/slate.css">
+<link rel="stylesheet" href="/static/console.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="/"><span class="mark" aria-hidden="true"></span>Slate</a>
+    <nav class="nav" id="nav">
+      <a href="#/" data-r="overview">Overview</a>
+      <a href="#/runs" data-r="runs">Runs <span class="count mono" id="cRuns"></span></a>
+      <a href="#/learning" data-r="learning">Learning <span class="count mono" id="cLessons"></span></a>
+      <a href="#/stories" data-r="stories">Story queue <span class="count mono" id="cStories"></span></a>
+    </nav>
+    <div class="env" id="env">
+      <p class="eyebrow">Environment</p>
+      <dl>
+        <dt>mode</dt><dd id="envMode">—</dd>
+        <dt>claude</dt><dd id="envClaude">—</dd>
+        <dt>gemini</dt><dd id="envGemini">—</dd>
+        <dt>tts</dt><dd id="envTts">—</dd>
+      </dl>
+      <a class="side-link" href="/">← Landing page</a>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="bar">
+      <div class="crumbs" id="crumbs">Overview</div>
+      <div class="bar-right">
+        <span class="bar-msg muted" id="barMsg"></span>
+        <button class="btn" id="runBtn" type="button">Run pipeline</button>
+      </div>
+    </header>
+    <div class="live" id="live" hidden></div>
+    <main class="page" id="page"></main>
+  </div>
+</div>
+<script type="module" src="/static/console.js"></script>
+</body>
+</html>

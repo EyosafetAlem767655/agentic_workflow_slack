@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slate: Reddit stories to reviewed short-form video</title>
+<link rel="stylesheet" href="/static/slate.css">
+<link rel="stylesheet" href="/static/landing.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="/"><span class="mark" aria-hidden="true"></span>Slate</a>
+    <nav>
+      <a href="#line">How it works</a>
+      <a href="#dsl">Rendering</a>
+      <a href="#learn">Feedback loop</a>
+      <a class="btn" href="/console">Open console</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero wrap">
+    <div class="hero-copy">
+      <p class="eyebrow">Reddit thread → 60-second vertical video → Slack review</p>
+      <h1>Short-form video from Reddit, with an editor that learns&nbsp;your&nbsp;taste.</h1>
+      <p class="lede">Slate reads the subreddits you choose and picks the story most worth telling. It writes and storyboards a script with Claude, voices it with Gemini and renders the MP4. Then it posts the video to Slack for review. Every rating and critique becomes a rule the agents follow on the next run.</p>
+      <div class="cta">
+        <a class="btn" href="/console">Open the console <span aria-hidden="true">→</span></a>
+        <a class="btn ghost" href="#line">See the pipeline</a>
+      </div>
+      <dl class="spec" id="spec">
+        <div><dt>Videos rendered</dt><dd data-k="done">—</dd></div>
+        <div><dt>Avg reviewer rating</dt><dd data-k="rating">—</dd></div>
+        <div><dt>Avg time per video</dt><dd data-k="total">—</dd></div>
+        <div><dt>Rules learned</dt><dd data-k="lessons">—</dd></div>
+      </dl>
+    </div>
+    <div class="hero-art">
+      <div class="phone" id="heroPhone"><img id="heroFrame" alt="Rendered frame from a generated video"></div>
+      <aside class="review" id="reviewCard">
+        <div class="review-head">
+          <span class="eyebrow">#story-videos</span>
+          <span class="mono muted" id="rvRun">run —</span>
+        </div>
+        <p class="review-title" id="rvTitle">—</p>
+        <div class="review-scores" id="rvScores"></div>
+        <blockquote id="rvQuote">—</blockquote>
+        <div class="review-out"><span class="eyebrow">Becomes a rule</span><p id="rvLesson">—</p></div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="line wrap" id="line">
+    <div class="sec-head">
+      <p class="eyebrow">01 · The pipeline</p>
+      <h2>Eight stations, one MP4.</h2>
+      <p class="sec-sub">Each station is a small agent with one job and a typed output. Timings are averages from this instance.</p>
+    </div>
+    <ol class="stations" id="stations"></ol>
+  </section>
+
+  <section class="strip" id="strip">
+    <div class="wrap">
+      <div class="strip-head">
+        <div>
+          <p class="eyebrow">02 · One run, frame by frame</p>
+          <h2 id="stripTitle">—</h2>
+        </div>
+        <a class="strip-link mono" id="stripLink" href="/console">open run →</a>
+      </div>
+      <div class="film" id="film"></div>
+    </div>
+  </section>
+
+  <section class="dsl wrap" id="dsl">
+    <div class="dsl-copy">
+      <p class="eyebrow">03 · Rendering</p>
+      <h2>Claude writes the scene, not the renderer.</h2>
+      <p>LLM-written animation code breaks in many ways. It fails to compile, its timing drifts, text overflows the frame, and headless renders are slow. So Claude fills in a small, typed scene format instead, with backgrounds, characters, chat bubbles, seven animations and five camera moves. Gemini checks the spec and the rendered frames, and Claude gets one targeted repair pass.</p>
+      <p>A deterministic renderer turns the spec into frames. <b>The audio sets the clock</b>: each scene lasts exactly as long as its narration, so voice and picture can't drift apart.</p>
+      <ul class="facts">
+        <li><span class="mono">0</span> lines of model-written render code</li>
+        <li><span class="mono">1</span> repair pass, then a safe fallback scene</li>
+        <li><span class="mono">2</span> QA passes: spec review and keyframe vision check</li>
+      </ul>
+    </div>
+    <div class="dsl-pair">
+      <pre class="code" id="dslCode">—</pre>
+      <div class="dsl-frame"><div class="phone small"><img id="dslFrame" alt="Frame rendered from the spec"></div><p class="mono muted cap">rendered from the spec on the left</p></div>
+    </div>
+  </section>
+
+  <section class="learn wrap" id="learn">
+    <div class="sec-head">
+      <p class="eyebrow">04 · The feedback loop</p>
+      <h2>Critique in Slack. Rule in the prompt.</h2>
+      <p class="sec-sub">Raw feedback never goes into a prompt. It's distilled into a short, deduplicated rulebook for each agent, along with the best-rated past outputs. Then it's capped, so it can't grow without limit.</p>
+    </div>
+    <div class="loop">
+      <div class="loop-step">
+        <span class="n mono">A</span>
+        <p class="eyebrow">Reviewer, in a Slack thread</p>
+        <blockquote id="lpQuote">—</blockquote>
+      </div>
+      <div class="loop-step">
+        <span class="n mono">B</span>
+        <p class="eyebrow">Distilled lesson</p>
+        <p class="lesson" id="lpLesson">—</p>
+        <p class="mono muted" id="lpSupport"></p>
+      </div>
+      <div class="loop-step wide">
+        <span class="n mono">C</span>
+        <p class="eyebrow">Injected into the script agent's prompt</p>
+        <pre class="code small" id="lpMemory">—</pre>
+        <div class="meter"><span id="lpMeter"></span></div>
+        <p class="mono muted" id="lpMeterLab"></p>
+      </div>
+    </div>
+    <div class="learn-chart">
+      <div>
+        <p class="eyebrow">Does it help?</p>
+        <h3>Average reviewer rating, by script-prompt version</h3>
+        <p class="muted small">Each bar is one version of the injected memory, in the order they were used. Demo instance: reviewer ratings are simulated.</p>
+      </div>
+      <div id="versionChart" class="chart"></div>
+    </div>
+  </section>
+
+  <section class="stack wrap">
+    <p class="eyebrow">Built with</p>
+    <ul>
+      <li>Claude Opus <span>script · direction · distillation</span></li>
+      <li>Gemini 3 Flash <span>selection · QA · vision</span></li>
+      <li>Gemini TTS <span>multi-speaker voice</span></li>
+      <li>FFmpeg + Pillow <span>deterministic render</span></li>
+      <li>Slack Bolt <span>review · buttons · threads</span></li>
+      <li>Postgres / SQLite <span>runs · feedback · lessons</span></li>
+    </ul>
+  </section>
+</main>
+
+<footer class="foot wrap">
+  <span class="brand small"><span class="mark" aria-hidden="true"></span>Slate</span>
+  <span class="muted">Open-source pipeline · Docker-ready · <span id="modeNote">demo instance</span></span>
+  <a href="/console">Console →</a>
+</footer>
+
+<script type="module" src="/static/landing.js"></script>
+</body>
+</html>

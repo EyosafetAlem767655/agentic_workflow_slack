@@ -82,6 +82,19 @@ def serve():
 
 
 @cli.command()
+def web(host: str = typer.Option("0.0.0.0"), port: int = typer.Option(8080),
+        dry_run: bool = typer.Option(None, "--dry-run/--live", help="Default: dry run unless API keys are set")):
+    """Serve the landing page and operator console (http://localhost:8080)."""
+    import uvicorn
+
+    from app.web.server import create_app
+
+    st = get_settings()
+    logging.basicConfig(level=st.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    uvicorn.run(create_app(st, dry_run=dry_run), host=host, port=port, log_level="warning")
+
+
+@cli.command()
 def distill(dry_run: bool = typer.Option(None, "--dry-run/--live")):
     """Distill pending Slack critiques into prompt lessons now."""
     from app.feedback.distiller import distill as do_distill

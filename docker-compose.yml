@@ -6,6 +6,17 @@ services:
       - ./data:/app/data
     restart: unless-stopped
 
+  # Landing page + operator console on http://localhost:8080
+  web:
+    build: .
+    env_file: .env
+    command: ["python", "-m", "app", "web", "--port", "8080"]
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
   # Optional: use Postgres instead of SQLite.
   # Set DATABASE_URL=postgresql+psycopg://pipeline:pipeline@db:5432/pipeline in .env
   # and start with: docker compose --profile postgres up -d

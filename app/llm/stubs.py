@@ -31,13 +31,29 @@ from app.schemas import (
 
 T = TypeVar("T", bound=BaseModel)
 
-PALETTES = [
-    ["#1e1b4b", "#7c3aed"],
-    ["#0f172a", "#0ea5e9"],
-    ["#3f0d12", "#a71d31"],
-    ["#052e16", "#16a34a"],
+# Each story gets one palette family (picked from its title) so runs look distinct.
+PALETTE_FAMILIES = [
+    [["#1c1a17", "#4a3b2a"], ["#2b1410", "#9a3a1f"], ["#1c1a17", "#6b4a1f"], ["#2b1410", "#c2562a"]],
+    [["#0e2420", "#245a4a"], ["#10201c", "#3d7a5f"], ["#0e2420", "#1f4d63"], ["#132a24", "#c58b2b"]],
+    [["#1a1a24", "#3b3550"], ["#24161c", "#7a2e3b"], ["#1a1a24", "#51476e"], ["#24161c", "#b4463a"]],
+    [["#231d12", "#7a5a1e"], ["#1b1a14", "#56502a"], ["#231d12", "#a8741f"], ["#2a1712", "#b5482c"]],
 ]
-EMOJIS = ["😳", "🤯", "😤", "🙃", "💀", "✨"]
+EMOJIS = ["😳", "🤯", "😤", "🙃", "💀", "🫠"]
+BEATS = ["THE SETUP", "IT ESCALATES", "THE TWIST", "THE PAYOFF", "AFTERMATH", "EPILOGUE"]
+
+# Keyword -> (agent, polarity, lesson). Used to fake distillation deterministically.
+DISTILL_RULES = [
+    (("hook", "intro", "opening", "slow start"), "script", "do", "Open on the most absurd moment, then rewind; no setup before the hook."),
+    (("long", "rambl", "too many words"), "script", "avoid", "Avoid scenes with more than three narration lines; cut backstory first."),
+    (("ending", "question", "comment"), "script", "do", "End on a one-line question that takes a side, to provoke comments."),
+    (("color", "colour", "bright", "dark", "contrast"), "director", "do", "Keep backgrounds dark and desaturated; save saturated color for the twist scene."),
+    (("emoji", "cringe", "childish"), "director", "avoid", "Avoid more than one emoji per scene; prefer chat bubbles for dialogue."),
+    (("shake", "twist", "zoom", "camera"), "director", "do", "Use shake on the reveal and a slow zoom-in on setup scenes."),
+    (("caption", "readab", "text small"), "director", "do", "Keep on-screen labels to three words, top third of the frame."),
+    (("voice", "robotic", "flat", "monoton"), "voice", "do", "Narrator should sound dry and amused, not dramatic; slow down on punchlines."),
+    (("pace", "fast", "rushed"), "voice", "avoid", "Avoid rushing the last line of a scene; leave a beat before the payoff."),
+    (("story", "boring", "pick", "relatable"), "selection", "do", "Prefer workplace and roommate conflicts with a clear, petty payoff."),
+]
 
 
 def _sentences(text: str) -> list[str]:
@@ -59,15 +75,29 @@ class StubClaude:
         if schema is VideoSpec:
             return self._spec(user), usage  # type: ignore[return-value]
         if schema is DistillResult:
-            return DistillResult(
-                agents=[
-                    AgentLessons(
-                        agent="script",
-                        lessons=[LessonOut(text="Open with the most shocking moment of the story.", polarity="do", support=1)],
-                    )
-                ]
-            ), usage  # type: ignore[return-value]
+            return self._distill(user), usage  # type: ignore[return-value]
         raise NotImplementedError(schema)
+
+    def _distill(self, user: str) -> DistillResult:
+        """Merge current lessons with keyword-matched lessons from new critiques."""
+        current, _, new = user.partition("NEW FEEDBACK:")
+        lessons: dict[str, dict[str, LessonOut]] = {}
+        for m in re.finditer(r"^\[(\w+)\] (DO|AVOID): (.+?) \(support (\d+)\)$", current, re.M):
+            agent, pol, text, sup = m.groups()
+            lessons.setdefault(agent, {})[text] = LessonOut(text=text, polarity=pol.lower(), support=int(sup))
+        for crit in re.findall(r"critique \([^)]*\): (.+)", new):
+            low = crit.lower()
+            for keys, agent, pol, text in DISTILL_RULES:
+                if any(k in low for k in keys):
+                    bucket = lessons.setdefault(agent, {})
+                    if text in bucket:
+                        bucket[text].support += 1
+                    else:
+                        bucket[text] = LessonOut(text=text, polarity=pol, support=1)
+        return DistillResult(agents=[
+            AgentLessons(agent=a, lessons=sorted(b.values(), key=lambda l: -l.support))  # type: ignore[arg-type]
+            for a, b in lessons.items()
+        ])
 
     def _script(self, user: str) -> Script:
         title_match = re.search(r"TITLE:\s*(.+)", user)
@@ -96,23 +126,32 @@ class StubClaude:
 
     def _spec(self, user: str) -> VideoSpec:
         n = len(re.findall(r"^SCENE \d+", user, re.M)) or 1
+        title = (re.search(r"TITLE:\s*(.+)", user) or [None, ""])[1]
+        family = PALETTE_FAMILIES[sum(map(ord, title)) % len(PALETTE_FAMILIES)]
+        quotes = re.findall(r"^\s+\w+ \[[^\]]*\]: (.+)$", user, re.M)
         scenes = []
         for i in range(n):
-            pal = PALETTES[i % len(PALETTES)]
+            pal = family[i % len(family)]
+            extra = []
+            if i == 1 and len(quotes) > 2:
+                extra.append(Element(kind="chat_bubble", content=quotes[2][:90], x=0.52, y=0.47, size=0.3,
+                                     color="#f4f1ea", animation="slide_up", start=0.15))
             scenes.append(
                 SceneSpec(
                     index=i,
                     background=Background(kind="gradient", colors=pal, angle=120),
                     camera=["zoom_in", "pan_left", "zoom_out", "static"][i % 4],
                     elements=[
-                        Element(kind="emoji", content=EMOJIS[i % len(EMOJIS)], x=0.5, y=0.3, size=0.25, animation="pop"),
-                        Element(kind="text", content=f"Part {i + 1}", x=0.5, y=0.12, size=0.06, animation="slide_up"),
-                        Element(kind="shape", content="circle", x=0.15, y=0.8, size=0.08, color="#ffffff33", animation="float"),
-                        Element(kind="progress_bar", content="", x=0.5, y=0.97, size=0.9, color="#facc15", animation="none"),
+                        Element(kind="text", content=BEATS[min(i, len(BEATS) - 1)] if i < n - 1 else BEATS[3],
+                                x=0.5, y=0.1, size=0.05, color="#f4f1ea", animation="slide_up"),
+                        Element(kind="emoji", content=EMOJIS[i % len(EMOJIS)], x=0.5, y=0.29 if not extra else 0.24,
+                                size=0.22, animation="shake" if i == 2 else "pop"),
+                        *extra,
+                        Element(kind="progress_bar", content="", x=0.5, y=0.97, size=0.9, color="#e8743b", animation="none"),
                     ],
                 )
             )
-        return VideoSpec(style_notes="Bold gradient storytime style", scenes=scenes)
+        return VideoSpec(style_notes="Dark, desaturated storytime style", caption_highlight="#f0a04b", scenes=scenes)
 
 
 class StubGemini:

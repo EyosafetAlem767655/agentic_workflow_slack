@@ -116,6 +116,7 @@ class Pipeline:
         video = assembler.run(spec, voice, out_dir / "video.mp4")
         run.video_path = str(video)
         run.prompt_versions = versions
+        assembler.save_keyframes(spec, voice, out_dir)
 
         metrics: dict = {}
         for agent in (script_agent, director, validator, voice_agent, assembler):

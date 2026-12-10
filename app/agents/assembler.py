@@ -22,6 +22,17 @@ class AssemblerAgent(Agent):
     def keyframes(self, spec: VideoSpec, voice: VoiceResult) -> list[bytes]:
         return [r.keyframe_png(0.6) for r in self.renderers(spec, voice)]
 
+    def save_keyframes(self, spec: VideoSpec, voice: VoiceResult, out_dir: Path, width: int = 432) -> list[Path]:
+        """Write one JPEG still per scene (used by the web console's storyboard)."""
+        paths = []
+        for i, r in enumerate(self.renderers(spec, voice)):
+            img = r.frame_at(r.duration * 0.6)
+            img = img.resize((width, round(img.height * width / img.width)))
+            p = out_dir / f"scene_{i:02d}.jpg"
+            img.save(p, quality=86)
+            paths.append(p)
+        return paths
+
     def run(self, spec: VideoSpec, voice: VoiceResult, out_path: Path) -> Path:
         with self.timed("render"):
             render_video(self.renderers(spec, voice), voice.wav_path, out_path, self.settings.video_fps)
